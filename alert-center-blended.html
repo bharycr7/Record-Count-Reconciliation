@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Data State Intelligence — Alert Center</title>
+<script src="https://cdn.jsdelivr.net/npm/ag-grid-community@31.3.2/dist/ag-grid-community.min.noStyle.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@31.3.2/styles/ag-grid.css"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@31.3.2/styles/ag-theme-alpine.css"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --brand:#4B3FD1; --brand-dark:#3730A3; --brand-light:#EEF2FF;
+  --bg:#EEF2FF; --card:#fff; --border:#E0E7FF;
+  --text:#1E1B4B; --muted:#6B7280;
+  --red:#DC2626; --orange:#D97706; --green:#16A34A; --purple:#7C3AED;
+  --r:6px; --sh:0 1px 3px rgba(0,0,0,.1),0 1px 2px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:13px}
+
+/* ── NAV ── */
+.topnav{background:var(--brand);color:#fff;display:flex;align-items:center;padding:0 20px;height:46px}
+.logo{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;margin-right:32px;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.logo-mark{width:20px;height:20px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-mark svg{color:var(--brand)}
+.nav-link{padding:0 14px;height:46px;display:flex;align-items:center;font-size:12px;cursor:pointer;opacity:.85;transition:opacity .15s,background .15s;white-space:nowrap}
+.nav-link:hover{opacity:1;background:rgba(255,255,255,.1)}
+.nav-link.active{opacity:1;border-bottom:2px solid #fff;font-weight:500}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:4px}
+.nav-icon-btn{width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:transparent;border:none;color:#fff;opacity:.85;position:relative;transition:opacity .15s}
+.nav-icon-btn:hover{opacity:1;background:rgba(255,255,255,.1)}
+.notif-badge{position:absolute;top:5px;right:5px;width:7px;height:7px;background:#EF4444;border-radius:50%;border:1.5px solid var(--brand)}
+.search-btn{display:flex;align-items:center;gap:6px;padding:0 12px;height:30px;border-radius:20px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:11px;cursor:pointer;margin-right:6px;white-space:nowrap}
+.search-btn:hover{background:rgba(255,255,255,.22)}
+
+/* ── PAGE ── */
+.page{padding:24px 28px;max-width:1480px;margin:0 auto}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.page-title{font-size:20px;font-weight:600}
+.page-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 16px;border-radius:var(--r);font-size:12px;font-weight:500;cursor:pointer;border:none;transition:background .15s}
+.btn-primary{background:var(--brand);color:#fff}.btn-primary:hover{background:var(--brand-dark)}
+.btn-outline{background:#fff;color:var(--brand);border:1px solid var(--brand)}.btn-outline:hover{background:var(--brand-light)}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid transparent}.btn-ghost:hover{background:var(--brand-light);color:var(--brand)}
+.btn-danger{background:#FEF2F2;color:var(--red);border:1px solid #FCA5A5}.btn-danger:hover{background:#FEE2E2}
+.btn-sm{padding:4px 10px;font-size:11px}
+
+/* ── ALERT TABLE CARD ── */
+.table-card{background:var(--card);border-radius:8px;box-shadow:var(--sh);border:1px solid var(--border);overflow:hidden}
+.table-card-toolbar{padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.as-of{font-size:11px;color:var(--muted);font-style:italic}
+.search{border:1px solid var(--border);border-radius:var(--r);padding:6px 10px 6px 30px;font-size:12px;outline:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") no-repeat 8px center;width:220px}
+.search:focus{border-color:var(--brand)}
+
+/* ── AG GRID ── */
+.ag-theme-alpine{
+  --ag-header-background-color:#F8F9FF;
+  --ag-header-foreground-color:#374151;
+  --ag-border-color:#E5E7EB;
+  --ag-row-hover-color:#F5F3FF;
+  --ag-selected-row-background-color:#EEF2FF;
+  --ag-font-size:12px;
+  --ag-row-height:44px;
+  --ag-header-height:38px;
+  --ag-cell-horizontal-padding:12px;
+}
+
+/* ── ALERT TYPE BADGE ── */
+.at-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:4px;font-size:10px;font-weight:700;letter-spacing:.3px;white-space:nowrap;text-transform:uppercase}
+.at-dr{background:#FEF2F2;color:#B91C1C}
+.at-rc{background:#FEF2F2;color:#B91C1C}
+.at-zr{background:#FEF3C7;color:#92400E}
+.warn-icon{width:11px;height:11px;flex-shrink:0}
+
+/* ── SEVERITY ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.b-critical{background:#FEE2E2;color:#B91C1C}
+.b-high{background:#FEF3C7;color:#B45309}
+.b-medium{background:#FFF7ED;color:#C2410C}
+.b-low{background:#DCFCE7;color:#15803D}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex-shrink:0}
+
+/* ── MODALS / OVERLAY ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:none;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:#fff;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.2);width:680px;max-width:96vw;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+.modal-lg{width:860px}
+.modal-sm{width:440px}
+.mhdr{background:var(--brand);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;flex-shrink:0}
+.mclose{background:transparent;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;opacity:.7}.mclose:hover{opacity:1}
+.mbody{padding:22px;overflow-y:auto;flex:1}
+.mfoot{padding:12px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px;flex-shrink:0;background:#FAFAFA}
+
+/* ── FORM ── */
+.fsec{margin-bottom:20px}
+.fsec-title{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:12px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fgrid-3{grid-template-columns:1fr 1fr 1fr}
+.fgrp{display:flex;flex-direction:column;gap:4px}
+.fgrp.full{grid-column:1/-1}
+label{font-size:11px;font-weight:500;color:var(--muted)}
+.req{color:var(--red);margin-left:2px}
+input[type=text],input[type=number],select,textarea{border:1px solid #D1D5DB;border-radius:var(--r);padding:7px 10px;font-size:12px;font-family:inherit;outline:none;background:#fff;transition:border-color .15s;width:100%}
+input:focus,select:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(75,63,209,.1)}
+select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236B7280' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;background-size:12px;padding-right:28px}
+input[readonly]{background:#F9FAFB;color:var(--muted);cursor:default}
+.hint{font-size:10px;color:var(--muted);margin-top:2px}
+.src-box{background:var(--brand-light);border:1px solid #C7D2FE;border-radius:var(--r);padding:12px;margin-bottom:10px}
+.src-box-title{font-size:11px;font-weight:600;color:var(--brand);margin-bottom:10px}
+.rtcard{border:2px solid var(--border);border-radius:var(--r);padding:12px;cursor:pointer;transition:border-color .15s;margin-bottom:8px}
+.rtcard:hover{border-color:var(--brand)}
+.rtcard.sel{border-color:var(--brand);background:var(--brand-light)}
+.rtcard-hdr{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.rtcard-title{font-size:12px;font-weight:600}
+.rtcard-desc{font-size:11px;color:var(--muted)}
+.thr-box{background:#F8FAFF;border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;margin-top:8px}
+.thr-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.thr-input{width:80px!important}
+.review-box{background:var(--brand-light);border:1px solid #C7D2FE;border-radius:var(--r);padding:14px;font-size:12px;line-height:2}
+
+/* ── TEMPLATE CARDS ── */
+.tpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tpl-card{border:2px solid var(--border);border-radius:8px;padding:16px;cursor:pointer;transition:border-color .15s,background .15s;position:relative}
+.tpl-card:hover{border-color:var(--brand);background:var(--brand-light)}
+.tpl-card.sel{border-color:var(--brand);background:var(--brand-light)}
+.tpl-radio{position:absolute;top:14px;right:14px;width:16px;height:16px;border:2px solid var(--border);border-radius:50%}
+.tpl-card.sel .tpl-radio{border-color:var(--brand);background:var(--brand)}
+.tpl-icon{width:32px;height:32px;border-radius:6px;margin-bottom:8px;display:flex;align-items:center;justify-content:center}
+.tpl-title{font-size:13px;font-weight:600;margin-bottom:4px;padding-right:22px}
+.tpl-desc{font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:8px}
+.tpl-tag{display:inline-flex;padding:2px 6px;border-radius:3px;font-size:10px;font-weight:600;margin-right:3px;margin-bottom:3px}
+.new-pill{position:absolute;top:8px;left:8px;background:var(--brand);color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:20px;letter-spacing:.5px}
+
+/* ── MANAGE GRID ACTION BTNS ── */
+.act-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:4px;cursor:pointer;color:var(--muted);background:transparent;transition:all .15s;border:none}
+.act-btn:hover{background:var(--brand-light);color:var(--brand)}
+.act-btn.del:hover{background:#FEE2E2;color:var(--red)}
+
+/* ── ALERT DETAIL SIDE PANEL ── */
+.detail-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;display:none;align-items:stretch;justify-content:flex-end}
+.detail-overlay.open{display:flex}
+.detail-modal{background:#fff;border-radius:10px 0 0 10px;box-shadow:-6px 0 40px rgba(0,0,0,.18);width:560px;max-width:95vw;height:100%;display:flex;flex-direction:column;overflow:hidden;animation:slideInRight .25s cubic-bezier(.22,.61,.36,1)}
+@keyframes slideInRight{from{transform:translateX(60px);opacity:0}to{transform:translateX(0);opacity:1}}
+.detail-mhdr{background:var(--brand);color:#fff;padding:16px 20px;flex-shrink:0}
+.detail-mhdr-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.detail-title{font-size:14px;font-weight:600;line-height:1.4;flex:1}
+.detail-sub{font-size:11px;opacity:.72;margin-top:4px}
+.detail-close{background:rgba(255,255,255,.15);border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;border-radius:4px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .15s}
+.detail-close:hover{background:rgba(255,255,255,.28)}
+.detail-body{padding:18px 20px;overflow-y:auto;flex:1}
+.detail-footer{padding:12px 20px;border-top:1px solid var(--border);background:#fff;display:flex;gap:8px;flex-shrink:0}
+
+/* ── RECIPIENT ROWS ── */
+.recip-row{display:grid;gap:8px;align-items:end;margin-bottom:8px}
+.recip-row.sid{grid-template-columns:160px 1fr 26px}
+.recip-row.dl{grid-template-columns:1fr 26px}
+.recip-row input{width:100%}
+.recip-remove{width:26px;height:26px;border-radius:4px;border:1px solid #FECACA;background:#FEF2F2;color:var(--red);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1;transition:background .15s}
+.recip-remove:hover{background:#FEE2E2}
+.dg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.di{background:var(--brand-light);border-radius:var(--r);padding:9px 12px}
+.di-lbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:3px}
+.di-val{font-size:13px;font-weight:600}
+.di-val.mono{font-family:monospace;font-size:11px}
+.sum-card{border-radius:var(--r);padding:12px 14px;margin-bottom:14px;border:1px solid}
+.sum-card.err{background:#FFF9F9;border-color:#FECACA}
+.sum-card.warn{background:#FFFBEB;border-color:#FDE68A}
+.sum-main{font-size:12px;font-weight:500;margin-bottom:5px;line-height:1.5}
+.sum-sub{font-size:11px;color:var(--muted)}
+.err-box{background:#FEF2F2;border-radius:var(--r);padding:9px 12px;margin-top:8px}
+.err-lbl{font-size:10px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px}
+.err-txt{font-size:11px;color:#7F1D1D;font-family:monospace}
+.chart-wrap{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.chart-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:10px}
+.hm-grid{display:grid;grid-template-columns:repeat(28,1fr);gap:3px}
+.hm-cell{height:18px;border-radius:2px}
+.hm-ok{background:#DCFCE7}.hm-warn{background:#FEF3C7}.hm-breach{background:#FEE2E2}
+
+/* ── MULTISELECT ── */
+.ms-wrap{position:relative;width:100%}
+.ms-trigger{border:1px solid #D1D5DB;border-radius:var(--r);padding:7px 10px;font-size:12px;cursor:pointer;background:#fff;display:flex;align-items:center;justify-content:space-between;min-height:34px;user-select:none;gap:6px;transition:border-color .15s}
+.ms-trigger:hover,.ms-trigger.open{border-color:var(--brand)}
+.ms-trigger.open{box-shadow:0 0 0 3px rgba(75,63,209,.1)}
+.ms-display{flex:1;color:#374151;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+.ms-display.ph{color:#9CA3AF}
+.ms-chev{width:12px;height:12px;flex-shrink:0;color:#6B7280;transition:transform .15s}
+.ms-trigger.open .ms-chev{transform:rotate(180deg)}
+.ms-panel{position:absolute;top:calc(100% + 3px);left:0;right:0;background:#fff;border:1px solid var(--border);border-radius:var(--r);box-shadow:0 4px 16px rgba(0,0,0,.12);z-index:600;display:none;overflow:hidden}
+.ms-panel.open{display:block}
+.ms-psearch{padding:7px 8px;border-bottom:1px solid var(--border)}
+.ms-psearch input{width:100%;border:1px solid #D1D5DB;border-radius:4px;padding:5px 8px;font-size:11px;outline:none;font-family:inherit}
+.ms-psearch input:focus{border-color:var(--brand)}
+.ms-pall{padding:6px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11px;color:var(--muted);background:#FAFAFA}
+.ms-pall:hover{background:var(--brand-light);color:var(--brand)}
+.ms-plist{max-height:150px;overflow-y:auto}
+.ms-pitem{padding:7px 10px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;transition:background .1s}
+.ms-pitem:hover{background:var(--brand-light)}
+.ms-pitem.ck{color:var(--brand)}
+.ms-pitem input[type=checkbox]{width:13px;height:13px;accent-color:var(--brand);flex-shrink:0;pointer-events:none}
+.ms-empty{padding:12px;text-align:center;font-size:11px;color:var(--muted)}
+
+/* ── RULE BOX (read-only fixed rule display) ── */
+.rule-fixed{background:#F8F9FF;border:1px solid #C7D2FE;border-radius:var(--r);padding:12px 14px}
+.rule-fixed-lbl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px}
+.rule-code{font-family:monospace;font-size:11px;background:#fff;border:1px solid var(--border);border-radius:4px;padding:8px 10px;color:#1E1B4B;line-height:1.8}
+
+/* ── ZERO COUNT TOGGLE ── */
+.zero-toggle-box{background:#FFFBEB;border:1px solid #FDE68A;border-radius:var(--r);padding:11px 14px;margin-top:8px}
+.zero-toggle-label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:600;color:#92400E}
+.zero-toggle-label input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand)}
+.zero-toggle-hint{font-size:11px;color:var(--muted);margin-top:4px;margin-left:23px}
+
+/* ── MANAGE PAGE ── */
+#manage-page{display:none;background:var(--bg);min-height:calc(100vh - 46px)}
+.breadcrumb{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-bottom:6px}
+.breadcrumb-link{color:var(--brand);cursor:pointer;text-decoration:none}.breadcrumb-link:hover{text-decoration:underline}
+.breadcrumb-sep{opacity:.5}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:#1E1B4B;color:#fff;padding:10px 18px;border-radius:var(--r);font-size:12px;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.2);transition:opacity .3s}
+</style>
+</head>
+<body>
+
+<!-- ═══ TOP NAV ═══ -->
+<nav class="topnav">
+  <div class="logo">
+    <div class="logo-mark">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    Data State Intelligence
+  </div>
+  <span class="nav-link active">Home</span>
+  <span class="nav-link">Data Platform Intelligence</span>
+  <span class="nav-link">Data Flow Intelligence</span>
+  <span class="nav-link">Data Cost Intelligence</span>
+  <div class="nav-right">
+    <button class="search-btn">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      Search
+    </button>
+    <button class="nav-icon-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span class="notif-badge"></span>
+    </button>
+    <button class="nav-icon-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+    </button>
+    <button class="nav-icon-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+    </button>
+    <span style="font-size:11px;opacity:.85;margin-left:4px">My profile</span>
+  </div>
+</nav>
+
+<!-- ═══ PAGE ═══ -->
+<div class="page">
+  <div class="page-header">
+    <div>
+      <div class="page-title">Alert Center</div>
+      <div class="page-sub">Monitor and manage all your alert rules in one place.</div>
+    </div>
+    <button class="btn btn-primary" onclick="openCreate()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      Create New Alert
+    </button>
+  </div>
+  <div class="table-card">
+    <div class="table-card-toolbar">
+      <span class="as-of">Alerts as of Feb 9, 2026</span>
+      <input class="search" id="qs" type="text" placeholder="Find an Alert…" oninput="quickFilter(this.value)"/>
+      <span style="flex:1"></span>
+      <button class="btn btn-outline btn-sm" onclick="openManage()">Manage your Alerts</button>
+    </div>
+    <div id="mainGrid" class="ag-theme-alpine" style="height:580px"></div>
+  </div>
+</div>
+
+
+<!-- ═══════════ ALERT DETAIL SIDE PANEL ═══════════ -->
+<div class="detail-overlay" id="detail-overlay" onclick="bgCloseDetail(event)">
+  <div class="detail-modal">
+    <div class="detail-mhdr">
+      <div class="detail-mhdr-top">
+        <div class="detail-title" id="detail-title">Alert Detail</div>
+        <button class="detail-close" onclick="closeDetail()">✕</button>
+      </div>
+      <div class="detail-sub" id="detail-sub"></div>
+    </div>
+    <div class="detail-body" id="detail-body"></div>
+    <div class="detail-footer" id="detail-footer"></div>
+  </div>
+</div>
+
+
+<!-- ═══════════ TEMPLATE SELECTION MODAL ═══════════ -->
+<div class="overlay" id="ov-create" onclick="bgClose(event,'ov-create')">
+  <div class="modal">
+    <div class="mhdr">CREATE A NEW ALERT<button class="mclose" onclick="close('ov-create')">×</button></div>
+    <div class="mbody">
+      <div style="text-align:center;margin-bottom:20px">
+        <div style="font-size:15px;font-weight:600;margin-bottom:4px">Select a Template</div>
+        <div style="font-size:12px;color:var(--muted)">What kind of Alert would you like to create?</div>
+      </div>
+      <div class="tpl-grid">
+        <div class="tpl-card sel" id="tc-rc" onclick="pickTpl('rc')">
+          <span class="new-pill">NEW</span>
+          <div class="tpl-radio" id="tr-rc" style="border-color:var(--brand);background:var(--brand)"><div style="width:6px;height:6px;background:#fff;border-radius:50%;margin:3px"></div></div>
+          <div class="tpl-icon" style="background:#EDE9FE"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6D28D9" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 16 4-4 4 4 4-4"/></svg></div>
+          <div class="tpl-title">Record Count Reconciliation Rule</div>
+          <div class="tpl-desc">Compare record counts across two sources and alert on threshold, exact-match or zero-count breaches.</div>
+          <span class="tpl-tag" style="background:#EDE9FE;color:#5B21B6">Threshold</span>
+          <span class="tpl-tag" style="background:#EDE9FE;color:#5B21B6">Exact Match</span>
+          <span class="tpl-tag" style="background:#EDE9FE;color:#5B21B6">Zero Count</span>
+        </div>
+        <div class="tpl-card" id="tc-dr" onclick="pickTpl('dr')">
+          <div class="tpl-radio" id="tr-dr"></div>
+          <div class="tpl-icon" style="background:#DBEAFE"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1D4ED8" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg></div>
+          <div class="tpl-title">Data Readiness Alert Rule</div>
+          <div class="tpl-desc">Monitor pipeline execution and data availability for upstream jobs.</div>
+          <span class="tpl-tag" style="background:#DBEAFE;color:#1E40AF">Pipeline Status</span>
+          <span class="tpl-tag" style="background:#DBEAFE;color:#1E40AF">DQ Check</span>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-ghost" onclick="close('ov-create')">Cancel</button>
+      <button class="btn btn-primary" onclick="launchWizard()">Next →</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ DR ALERT RULE MODAL (single-page) ═══════════ -->
+<div class="overlay" id="ov-dr" onclick="bgClose(event,'ov-dr')">
+  <div class="modal modal-lg">
+    <div class="mhdr" id="dr-mhdr">DATA READINESS ALERT RULE<button class="mclose" onclick="closeDR()">×</button></div>
+    <div class="mbody" style="padding:20px 24px">
+
+      <!-- 1 · Alert Identity -->
+      <div class="fsec">
+        <div class="fsec-title">Alert Identity</div>
+        <div class="fgrid">
+          <div class="fgrp full">
+            <label>Alert Name <span class="req">*</span></label>
+            <input type="text" id="dr-name" value="Banking Transaction - Readiness Failure"/>
+          </div>
+          <div class="fgrp full">
+            <label>Application / SEAL ID <span class="req">*</span></label>
+            <div class="ms-wrap" id="dr-seal"></div>
+          </div>
+          <div class="fgrp">
+            <label>Sub-LOB</label>
+            <input type="text" id="dr-sub" readonly placeholder="Auto-populated from SEAL"/>
+          </div>
+          <div class="fgrp">
+            <label>Product Name</label>
+            <input type="text" id="dr-prod" readonly placeholder="Auto-populated from SEAL"/>
+          </div>
+        </div>
+        <!-- Zero Count checkbox -->
+        <div class="zero-toggle-box">
+          <label class="zero-toggle-label">
+            <input type="checkbox" id="dr-zero" onchange="drZeroToggle()"/>
+            Zero Count Alerts
+          </label>
+          <div class="zero-toggle-hint">When enabled, alerts trigger when any source returns zero records. Sub-LOB and Product auto-populate to Card / Card Installments Product.</div>
+        </div>
+      </div>
+
+      <!-- 2 · Dataset & Distribution (hidden when zero count checked) -->
+      <div class="fsec" id="dr-dataset-section">
+        <div class="fsec-title">Dataset &amp; Distribution</div>
+        <div class="fgrid">
+          <div class="fgrp full">
+            <label>Dataset <span class="req">*</span></label>
+            <div class="ms-wrap" id="dr-ds"></div>
+          </div>
+          <div class="fgrp full">
+            <label>Distribution <span class="req">*</span></label>
+            <div class="ms-wrap" id="dr-dist"></div>
+            <div class="hint">Distributions filter based on selected datasets.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 · Alert Rule (fixed read-only, content switches on zero count) -->
+      <div class="fsec">
+        <div class="fsec-title">Alert Rule</div>
+        <div class="rule-fixed" id="dr-rule-box"></div>
+      </div>
+
+      <!-- 4 · Alert &amp; Subscription Settings -->
+      <div class="fsec">
+        <div class="fsec-title">Alert &amp; Subscription Settings</div>
+        <div class="fgrid">
+          <div class="fgrp">
+            <label>Severity <span class="req">*</span></label>
+            <select id="dr-sev">
+              <option value="">Select Severity</option>
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select>
+          </div>
+          <div class="fgrp">
+            <label>Frequency</label>
+            <select id="dr-freq">
+              <option value="Immediate" selected>Immediate</option>
+              <option>Hourly</option>
+              <option>Daily</option>
+            </select>
+          </div>
+        </div>
+        <!-- Dynamic recipients -->
+        <div style="margin-top:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)">Recipients</div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="drAddSid()">+ Add SID</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="drAddDl()">+ Add DL Queue</button>
+            </div>
+          </div>
+          <div id="dr-recip-container"></div>
+        </div>
+      </div>
+
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-ghost" onclick="closeDR()">Cancel</button>
+      <button class="btn btn-primary" onclick="drCreate()" id="dr-create-btn">Create Alert</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ RC ALERT RULE MODAL (single-page, all sections) ═══════════ -->
+<div class="overlay" id="ov-rc" onclick="bgClose(event,'ov-rc')">
+  <div class="modal modal-lg">
+    <div class="mhdr" id="rc-mhdr">RECORD COUNT RECONCILIATION RULE<button class="mclose" onclick="closeRC()">×</button></div>
+    <div class="mbody" style="padding:20px 24px">
+
+      <!-- 1 · Alert Identity -->
+      <div class="fsec">
+        <div class="fsec-title">Alert Identity</div>
+        <div class="fgrid">
+          <div class="fgrp full">
+            <label>Alert Name <span class="req">*</span></label>
+            <input type="text" id="rc-name" placeholder="e.g. Banking Transactions Recon" oninput="rcUpdateSummary()"/>
+          </div>
+          <div class="fgrp full">
+            <label>Application / SEAL ID <span class="req">*</span></label>
+            <div class="ms-wrap" id="rc-seal"></div>
+          </div>
+          <div class="fgrp">
+            <label>Sub-LOB</label>
+            <input type="text" id="rc-sub" readonly placeholder="Auto-populated from SEAL"/>
+          </div>
+          <div class="fgrp">
+            <label>Product Name</label>
+            <input type="text" id="rc-prod" readonly placeholder="Auto-populated from SEAL"/>
+          </div>
+          <div class="fgrp full">
+            <label>Dataset <span class="req">*</span></label>
+            <div class="ms-wrap" id="rc-ds"></div>
+          </div>
+          <div class="fgrp">
+            <label>Severity <span class="req">*</span></label>
+            <select id="rc-sev" onchange="rcUpdateSummary()">
+              <option value="">Select Severity</option>
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2 · Source Definitions -->
+      <div class="fsec">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:12px">
+          <span style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Source Definitions</span>
+          <button class="btn btn-ghost btn-sm" onclick="rcAddSource()" style="text-transform:none;letter-spacing:0;padding:3px 9px;font-size:11px">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Add Source
+          </button>
+        </div>
+        <div id="rc-sources-container"></div>
+      </div>
+
+      <!-- 3 · Rule Configuration -->
+      <div class="fsec">
+        <div class="fsec-title">Rule Configuration</div>
+        <div class="rtcard sel" id="rc-rt-exact" onclick="rcPickRule('exact')">
+          <div class="rtcard-hdr">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+            <div class="rtcard-title">Exact Match</div>
+          </div>
+          <div class="rtcard-desc">Alert if source counts are not identical — zero tolerance between Source A and Source B.</div>
+        </div>
+        <div class="rtcard" id="rc-rt-threshold" onclick="rcPickRule('threshold')">
+          <div class="rtcard-hdr">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 16 4-4 4 4 4-4"/></svg>
+            <div class="rtcard-title">Threshold Analysis</div>
+          </div>
+          <div class="rtcard-desc">Alert when deviation between sources exceeds a configured threshold.</div>
+          <div class="thr-box" id="rc-thr-opts" style="display:none">
+            <div class="thr-row">
+              <span>Alert when deviation exceeds ±</span>
+              <input class="thr-input" id="rc-tol" type="number" placeholder="20" value="20" oninput="rcUpdateSummary()"/>
+              <span>records</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 · Execution Trigger -->
+      <div class="fsec">
+        <div class="fsec-title">Execution Trigger</div>
+        <div class="fgrid">
+          <div class="fgrp full">
+            <label>Trigger Type <span class="req">*</span></label>
+            <select id="rc-trig" onchange="rcTrigChange();rcUpdateSummary()">
+              <option value="Post Job Execution">Post Job Execution</option>
+              <option value="Daily">Daily</option>
+              <option value="Hourly">Hourly</option>
+              <option value="Custom">Custom</option>
+            </select>
+          </div>
+          <div class="fgrp full" id="rc-custom-row" style="display:none">
+            <label>Custom Schedule</label>
+            <input type="text" id="rc-custom" placeholder="e.g. 0 6 * * 1-5 (weekdays at 6 AM ET)" oninput="rcUpdateSummary()"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5 · Notification Channels -->
+      <div class="fsec">
+        <div class="fsec-title">Notification Channels</div>
+        <div class="fgrid">
+          <div class="fgrp">
+            <label>Channel</label>
+            <select id="rc-channel"><option>Email</option></select>
+          </div>
+          <div class="fgrp">
+            <label>Frequency</label>
+            <select id="rc-freq" onchange="rcUpdateSummary()">
+              <option value="Immediate">Immediate</option>
+              <option>Hourly Digest</option>
+              <option>Daily Digest</option>
+            </select>
+          </div>
+        </div>
+        <!-- Dynamic recipients -->
+        <div style="margin-top:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)">Recipients</div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="rcAddSid()">+ Add SID</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="rcAddDl()">+ Add DL Queue</button>
+            </div>
+          </div>
+          <div id="rc-recip-container"></div>
+        </div>
+      </div>
+
+      <!-- 6 · Final Alert Rule Summary (live) -->
+      <div class="fsec">
+        <div class="fsec-title">Final Alert Rule Summary</div>
+        <div id="rc-summary" class="review-box" style="line-height:1.9;font-size:12px;min-height:120px"></div>
+      </div>
+
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-ghost" onclick="closeRC()">Cancel</button>
+      <button class="btn btn-primary" onclick="rcCreate()" id="rc-create-btn">Create Alert</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ MANAGE PAGE ═══════════ -->
+<div id="manage-page">
+  <div class="page">
+    <div class="breadcrumb">
+      <span class="breadcrumb-link" onclick="closeManage()">Alert Center</span>
+      <span class="breadcrumb-sep">›</span>
+      <span>Manage Alerts</span>
+    </div>
+    <div class="page-header">
+      <div>
+        <div class="page-title">Manage Alerts</div>
+        <div class="page-sub">Edit, subscribe to, or delete your alert rules.</div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="closeManage()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+          Back to Alert Center
+        </button>
+        <button class="btn btn-primary" onclick="closeManage();openCreate()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+          Create New Alert
+        </button>
+      </div>
+    </div>
+    <div class="table-card">
+      <div class="table-card-toolbar">
+        <span class="as-of">Alerts as of Feb 9, 2026</span>
+        <input class="search" id="manage-qs" type="text" placeholder="Find an Alert…" oninput="manageQuickFilter(this.value)"/>
+      </div>
+      <div id="manageGrid" class="ag-theme-alpine" style="height:calc(100vh - 260px);min-height:400px"></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ DELETE CONFIRM ═══════════ -->
+<div class="overlay" id="ov-del" onclick="bgClose(event,'ov-del')">
+  <div class="modal modal-sm">
+    <div class="mhdr">DELETE ALERT RULE<button class="mclose" onclick="close('ov-del')">×</button></div>
+    <div class="mbody">
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        <div style="width:36px;height:36px;border-radius:50%;background:#FEE2E2;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:600;margin-bottom:6px">Delete Alert Rule</div>
+          <div style="font-size:12px;color:var(--muted);line-height:1.6" id="del-msg">This rule deletion will notify all subscribers. This action cannot be undone.</div>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="btn btn-ghost" onclick="close('ov-del')">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmDel()">Delete Rule</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ─── REFERENCE DATA ────────────────────────────────────────────────────────
+const SEALS = [
+  {val:'110402', lbl:'110402 Card Installments',   subLob:'Card',               product:'Card Installments Product'},
+  {val:'22693',  lbl:'22693 Payment Optimizer',    subLob:'Payments',           product:'Payment Optimizer'},
+  {val:'33616',  lbl:'33616 Quick Deposit',        subLob:'Consumer Banking',   product:'Quick Deposit'},
+  {val:'111023', lbl:'111023 Lending Innovation',  subLob:'Lending',            product:'Lending Innovation'},
+  {val:'110821', lbl:'110821 Consumer Payments',   subLob:'Connected Commerce', product:'Consumer Payments'},
+];
+const DATASETS = [
+  {val:'Partner_Offer_Mapping_Raw', lbl:'Partner_Offer_Mapping_Raw'},
+  {val:'Partner_Catalog',           lbl:'Partner_Catalog'},
+  {val:'MCP_Choice_CZ',             lbl:'MCP_Choice_CZ'},
+  {val:'Offer_Catalog',             lbl:'Offer_Catalog'},
+];
+const DIST_MAP = {
+  'Partner_Offer_Mapping_Raw': ['GLUE-raw-partner_offer_mapping_raw-prod'],
+  'Partner_Catalog':  ['GLUE-trusted-partner_catalog-prod','GLUE-refined-partner_catalog-prod','SNOWFLAKE-PROD_110821_DB-CCOM_PYMT_SMN_T-Partner_Catalog'],
+  'MCP_Choice_CZ':    ['GLUE-raw-mcp_choice_cz-prod','GLUE-trusted-mcp_choice_cz-prod'],
+  'Offer_Catalog':    ['GLUE-raw-offer_catalog-prod','GLUE-trusted-offer_catalog-prod','SNOWFLAKE-PROD_110821_DB-CCOM_PYMT_SMN_T-Offer_Catalog'],
+};
+const SID_MAP = {'O793596': 'bharathraju.kanchipuram@chase.com'};
+
+// ─── ALERT ROWS ────────────────────────────────────────────────────────────
+const ROWS = [
+  {id:'A-001',name:'Banking Volume',type:'Record Count Reconciliation Failure',typeKey:'RC',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'High',stage:'Distribution',trig:'Post-Job Completion',date:'02/09/2026',sA:14820,sB:14683,diff:137,tol:50},
+  {id:'A-002',name:'Banking Transactions',type:'Data Readiness Failure',typeKey:'DR',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'Medium',stage:'Distribution',trig:'Post-Job Completion',date:'02/09/2026'},
+  {id:'A-003',name:'Banking Volume',type:'Record Count Reconciliation Failure',typeKey:'RC',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'High',stage:'Distribution',trig:'Post-Job Completion',date:'02/09/2026',sA:8901,sB:8888,diff:13,tol:10},
+  {id:'A-004',name:'Banking Transactions',type:'Data Readiness Failure',typeKey:'DR',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_Raw',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'Medium',stage:'Ingestion',trig:'Post-Job Completion',date:'02/09/2026'},
+  {id:'A-005',name:'Banking Transactions',type:'Data Readiness Failure',typeKey:'DR',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'Medium',stage:'Distribution',trig:'Post-Job Completion',date:'02/09/2026'},
+  {id:'A-006',name:'Banking Transactions',type:'Data Readiness Failure',typeKey:'DR',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'Medium',stage:'Curation',trig:'Post-Job Completion',date:'02/09/2026'},
+  {id:'A-007',name:'Banking Transactions',type:'Record Count Reconciliation Failure',typeKey:'RC',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_Raw',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'High',stage:'Distribution',trig:'Daily',date:'02/09/2026',sA:5432,sB:5389,diff:43,tol:20},
+  {id:'A-008',name:'Banking Volume',type:'Zero Record Count Failure',typeKey:'ZR',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'Low',stage:'Ingestion',trig:'Daily',date:'02/09/2026',sA:0,sB:12300,diff:12300,tol:0},
+  {id:'A-009',name:'Banking Transactions',type:'Zero Record Count Failure',typeKey:'ZR',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'High',stage:'Ingestion',trig:'Daily',date:'02/09/2026',sA:0,sB:5500,diff:5500,tol:0},
+  {id:'A-010',name:'Card Auth Stream Readiness',type:'Data Readiness Failure',typeKey:'DR',seal:'210034',sub:'Consumer Cards',prod:'Card Services',ds:'card_auth_stream',dist:'Card-trusted-dev',sev:'High',stage:'Ingestion',trig:'Post-Job Completion',date:'02/09/2026'},
+  {id:'A-011',name:'MPP VISA Apple Pay Distribution',type:'Data Readiness Failure',typeKey:'DR',seal:'110821',sub:'Connected Commerce',prod:'Banking Payments',ds:'banking_transactions_flow',dist:'Glue-trusted-mpp_visa_apple_pay-dev',sev:'Medium',stage:'Distribution',trig:'Post-Job Completion',date:'02/09/2026'},
+];
+
+// ─── GRID INSTANCES ────────────────────────────────────────────────────────
+let mainApi = null, manageApi = null, trendChart = null;
+
+// ─── BADGE HELPERS ─────────────────────────────────────────────────────────
+const WARN_SVG = `<svg class="warn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
+const TYPE_MAP = {
+  DR: {cls:'at-dr', label:'Data Readiness Failure'},
+  RC: {cls:'at-rc', label:'Record Count Reconciliation Failure'},
+  ZR: {cls:'at-zr', label:'Zero Record Count Failure'},
+};
+const SEV_CLS = {Critical:'b-critical',High:'b-high',Medium:'b-medium',Low:'b-low'};
+const DOT_CLR = {Critical:'#DC2626',High:'#D97706',Medium:'#EA580C',Low:'#16A34A'};
+
+function typeBadge(key){
+  const m = TYPE_MAP[key] || TYPE_MAP.DR;
+  return `<span class="at-badge ${m.cls}">${WARN_SVG}${m.label}</span>`;
+}
+function sevBadge(v){
+  return `<span class="badge ${SEV_CLS[v]||'b-low'}"><span class="dot" style="background:${DOT_CLR[v]||'#6B7280'}"></span>${v}</span>`;
+}
+
+// ─── MAIN GRID ──────────────────────────────────────────────────────────────
+function initMainGrid(){
+  const cols = [
+    { headerName:'Alert Type', field:'typeKey', flex:2.2, minWidth:220, cellRenderer: p => typeBadge(p.value) },
+    { headerName:'Alert Name', field:'name', flex:1.4, minWidth:180,
+      cellRenderer: p => `<a href="#" onclick="openDetail(event,'${p.data.id}')" style="color:var(--brand);font-weight:600;text-decoration:none;font-size:12px">${p.value}</a>` },
+    { headerName:'SEAL ID', field:'seal', width:90, cellRenderer: p => `<span style="font-size:11px;font-family:monospace">${p.value}</span>` },
+    { headerName:'Sub-LOB', field:'sub', flex:1.2, minWidth:130 },
+    { headerName:'Product', field:'prod', flex:1.2, minWidth:130 },
+    { headerName:'Dataset', field:'ds', flex:1.5, minWidth:170, cellRenderer: p => `<span style="font-family:monospace;font-size:11px">${p.value}</span>` },
+    { headerName:'Severity', field:'sev', width:110, cellRenderer: p => sevBadge(p.value) },
+    { headerName:'', field:'id', width:72, sortable:false, filter:false, pinned:'right',
+      cellRenderer: p => `<button class="btn btn-outline btn-sm" onclick="openDetail(event,'${p.value}')">View</button>` },
+  ];
+  mainApi = agGrid.createGrid(document.getElementById('mainGrid'), {
+    columnDefs: cols, rowData: ROWS,
+    defaultColDef: { sortable:true, filter:true, resizable:true },
+    suppressCellFocus: true,
+  });
+}
+
+// ─── MANAGE GRID ────────────────────────────────────────────────────────────
+function initManageGrid(){
+  if(manageApi){ manageApi.destroy?.(); manageApi = null; }
+  const cols = [
+    { headerName:'Alert Name', field:'name', flex:2, minWidth:180 },
+    { headerName:'Type', field:'typeKey', flex:2, minWidth:200, cellRenderer: p => typeBadge(p.value) },
+    { headerName:'SEAL ID', field:'seal', width:90, cellRenderer: p => `<span style="font-size:11px;font-family:monospace">${p.value}</span>` },
+    { headerName:'Sub-LOB', field:'sub', width:140 },
+    { headerName:'Severity', field:'sev', width:100, cellRenderer: p => sevBadge(p.value) },
+    { headerName:'Actions', field:'id', width:110, sortable:false, filter:false,
+      cellRenderer: p => `
+        <button class="act-btn" title="Edit" onclick="editAlert('${p.value}')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="act-btn" title="Recipients" onclick="openRecipientsPop('${p.value}', event)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </button>
+        <button class="act-btn del" title="Delete" onclick="openDel('${p.value}')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+        </button>` },
+  ];
+  manageApi = agGrid.createGrid(document.getElementById('manageGrid'), {
+    columnDefs: cols, rowData: ROWS,
+    defaultColDef: { sortable:true, filter:true, resizable:true },
+    suppressCellFocus: true,
+  });
+}
+
+// ─── EDIT ALERT ─────────────────────────────────────────────────────────────
+function editAlert(id){
+  const r = ROWS.find(x => x.id === id);
+  if(!r) return;
+  closeManage();
+  if(r.typeKey === 'DR' || r.typeKey === 'ZR'){
+    openDR(r);
+  } else {
+    openRC(r);
+  }
+}
+
+// ─── FILTER ─────────────────────────────────────────────────────────────────
+function quickFilter(v){ mainApi?.setGridOption('quickFilterText', v); }
+
+// ─── ALERT DETAIL OVERLAY ────────────────────────────────────────────────────
+// Mock source definitions for existing ROWS (two sources per RC alert)
+const ROW_SOURCES = {
+  'A-001': [{dist:'GLUE-trusted-mpp_visa_apple_pay-dev', stage:'Trusted'}, {dist:'GLUE-refined-mpp_visa_apple_pay-dev', stage:'Refined'}],
+  'A-003': [{dist:'GLUE-trusted-mpp_visa_apple_pay-dev', stage:'Trusted'}, {dist:'GLUE-raw-mpp_visa_apple_pay-dev', stage:'Raw'}],
+  'A-007': [{dist:'GLUE-trusted-banking_transactions_raw-dev', stage:'Trusted'}, {dist:'GLUE-refined-banking_transactions_raw-dev', stage:'Refined'}],
+};
+// Mock recipients per alert
+const ROW_RECIPIENTS = {
+  default: [{type:'SID', id:'O793596', email:'bharathraju.kanchipuram@chase.com'}, {type:'DL', id:'dl-banking-cco@chase.com'}],
+};
+
+function openDetail(e, id){
+  e && e.preventDefault();
+  const r = ROWS.find(x => x.id === id);
+  if(!r) return;
+
+  const typeLabel = TYPE_MAP[r.typeKey]?.label || r.type;
+  document.getElementById('detail-title').textContent = typeLabel + ' — "' + r.name + '"';
+  document.getElementById('detail-sub').textContent =
+    'Time Triggered: 11/15/2025 8:00:07 PM  ·  Business Date: 03/18/2026';
+
+  const isRC = r.typeKey === 'RC';
+  const isZR = r.typeKey === 'ZR';
+  const sources = ROW_SOURCES[id] || [{dist: r.dist, stage:'Trusted'}, {dist: r.dist?.replace('trusted','refined') || r.dist, stage:'Refined'}];
+  const recipients = ROW_RECIPIENTS[id] || ROW_RECIPIENTS.default;
+
+  // Source stage pills
+  const stagePills = sources.map((s,i)=>`
+    <div class="di">
+      <div class="di-lbl">Source ${String.fromCharCode(65+i)} Stage</div>
+      <div class="di-val" style="font-size:11px">${s.stage}</div>
+    </div>`).join('');
+
+  let html = `<div class="dg" style="grid-template-columns:repeat(3,1fr)">
+    <div class="di"><div class="di-lbl">Seal ID</div><div class="di-val">${r.seal}</div></div>
+    <div class="di"><div class="di-lbl">Sub-LOB</div><div class="di-val">${r.sub}</div></div>
+    <div class="di"><div class="di-lbl">Product</div><div class="di-val">${r.prod}</div></div>
+    <div class="di"><div class="di-lbl">Dataset</div><div class="di-val mono" style="font-size:11px">${r.ds}</div></div>
+    <div class="di"><div class="di-lbl">Trigger</div><div class="di-val" style="font-size:11px">${r.trig}</div></div>
+    <div class="di"><div class="di-lbl">Business Date</div><div class="di-val">03/18/2026</div></div>
+  </div>`;
+
+  // Per-source distribution + stage cards
+  if(isRC || isZR){
+    html += `<div style="display:grid;grid-template-columns:repeat(${sources.length},1fr);gap:8px;margin-bottom:14px">`;
+    sources.forEach((s,i) => {
+      html += `<div style="background:#F0F4FF;border:1px solid #C7D2FE;border-radius:var(--r);padding:9px 12px">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:4px">Source ${String.fromCharCode(65+i)}</div>
+        <div style="font-size:11px;font-family:monospace;font-weight:600;word-break:break-all">${s.dist}</div>
+        <div style="margin-top:4px"><span style="background:#E0E7FF;color:var(--brand);padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600">${s.stage}</span></div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+
+  if(isZR){
+    html += `<div class="sum-card warn">
+      <div class="sum-main">Zero records detected — <strong>${r.name}</strong> returned 0 records from Source A (expected ~${r.sB?.toLocaleString()})</div>
+      <div class="sum-sub">Source A: <strong>0</strong> &nbsp;·&nbsp; Source B: <strong>${r.sB?.toLocaleString()}</strong></div>
+      <div class="err-box"><div class="err-lbl">Error Message</div><div class="err-txt">&lt;Error Message should be displayed from the backend&gt;</div></div>
+    </div>`;
+  } else if(isRC){
+    html += `<div class="sum-card err">
+      <div class="sum-main">Source count difference of <strong>${r.diff?.toLocaleString()}</strong> records exceeds tolerance of ${r.tol} records</div>
+      <div class="sum-sub">Source A: <strong>${r.sA?.toLocaleString()}</strong> &nbsp;·&nbsp; Source B: <strong>${r.sB?.toLocaleString()}</strong> &nbsp;·&nbsp; Difference: <strong>${r.diff?.toLocaleString()}</strong></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">Record Count Trend with Delta % (14 days)</div>
+      <canvas id="trendCanvas" height="100"></canvas>
+    </div>`;
+  } else {
+    html += `<div class="sum-card err">
+      <div class="sum-main">Distribution <strong>${r.dist}</strong> has failed readiness check in the trusted distribution stage</div>
+      <div class="err-box"><div class="err-lbl">Error Message</div><div class="err-txt">&lt;Error Message should be displayed from the backend&gt;</div></div>
+    </div>`;
+  }
+
+  // Recipients
+  html += `<div style="background:var(--brand-light);border:1px solid #C7D2FE;border-radius:var(--r);padding:11px 14px;margin-bottom:14px">
+    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:9px">Recipients</div>
+    <div style="display:flex;flex-direction:column;gap:6px">`;
+  recipients.forEach(rec => {
+    if(rec.type === 'SID'){
+      html += `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
+        <span style="background:#E0E7FF;color:var(--brand);padding:2px 6px;border-radius:3px;font-size:10px;font-weight:600;flex-shrink:0">SID</span>
+        <span style="font-weight:600">${rec.id}</span>
+        <span style="color:var(--muted)">→</span>
+        <span style="color:var(--muted)">${rec.email}</span>
+      </div>`;
+    } else {
+      html += `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
+        <span style="background:#E0E7FF;color:var(--brand);padding:2px 6px;border-radius:3px;font-size:10px;font-weight:600;flex-shrink:0">DL</span>
+        <span style="color:var(--muted)">${rec.id}</span>
+      </div>`;
+    }
+  });
+  html += `</div></div>`;
+
+  document.getElementById('detail-body').innerHTML = html;
+  document.getElementById('detail-footer').innerHTML = `
+    <button class="btn btn-primary btn-sm" onclick="editAlert('${id}');closeDetail()">Edit Rule</button>
+    <button class="btn btn-outline btn-sm" onclick="closeDetail()">Close</button>
+    <button class="btn btn-danger btn-sm" style="margin-left:auto" onclick="openDel('${id}')">Delete Rule</button>`;
+  document.getElementById('detail-overlay').classList.add('open');
+
+  if(isRC && r.sA !== undefined){
+    setTimeout(() => {
+      if(trendChart){ trendChart.destroy(); trendChart = null; }
+      const ctx = document.getElementById('trendCanvas');
+      if(!ctx) return;
+      const labels = Array.from({length:14},(_,i)=>{const d=new Date('2026-01-27');d.setDate(d.getDate()+i);return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})});
+      const base = r.sB || 10000;
+      const aData = labels.map((_,i)=>Math.round(base+(Math.random()-.5)*base*.025*(i>11?4:1)));
+      const bData = labels.map(()=>Math.round(base+(Math.random()-.5)*base*.005));
+      const deltaData = aData.map((a,i)=> b => parseFloat(((Math.abs(a-b)/b)*100).toFixed(2))).map((fn,i)=>fn(bData[i]));
+      const breachColor = 'rgba(220,38,38,.45)';
+      const okColor = 'rgba(75,63,209,.2)';
+      trendChart = new Chart(ctx,{
+        type:'bar',
+        data:{labels,datasets:[
+          {type:'line',label:'Source A',data:aData,borderColor:'#4B3FD1',backgroundColor:'rgba(75,63,209,.06)',tension:.3,pointRadius:3,borderWidth:2,yAxisID:'y',order:1},
+          {type:'line',label:'Source B',data:bData,borderColor:'#10B981',backgroundColor:'rgba(16,185,129,.04)',tension:.3,pointRadius:3,borderWidth:2,yAxisID:'y',order:2},
+          {type:'bar',label:'Delta %',data:deltaData,backgroundColor:deltaData.map(d=>d>1?breachColor:okColor),yAxisID:'y1',borderRadius:2,order:3},
+        ]},
+        options:{
+          responsive:true,
+          interaction:{mode:'index',intersect:false},
+          plugins:{
+            legend:{labels:{font:{size:10},boxWidth:10}},
+            tooltip:{callbacks:{label:ctx=>ctx.dataset.yAxisID==='y1'?`Delta: ${ctx.raw}%`:`${ctx.dataset.label}: ${ctx.raw?.toLocaleString()}`}}
+          },
+          scales:{
+            x:{ticks:{font:{size:9}}},
+            y:{position:'left',ticks:{font:{size:9}},title:{display:true,text:'Count',font:{size:9},color:'#6B7280'}},
+            y1:{position:'right',ticks:{font:{size:9},callback:v=>v+'%'},title:{display:true,text:'Delta %',font:{size:9},color:'#6B7280'},grid:{drawOnChartArea:false}}
+          }
+        }
+      });
+    }, 60);
+  }
+}
+
+function closeDetail(){ document.getElementById('detail-overlay').classList.remove('open'); }
+function bgCloseDetail(e){ if(e.target.id === 'detail-overlay') closeDetail(); }
+
+// ─── MODAL HELPERS ──────────────────────────────────────────────────────────
+function openCreate(){ document.getElementById('ov-create').classList.add('open'); }
+function openManage(){
+  document.querySelector('.page').style.display = 'none';
+  document.getElementById('manage-page').style.display = 'block';
+  setTimeout(initManageGrid, 60);
+}
+function closeManage(){
+  document.getElementById('manage-page').style.display = 'none';
+  document.querySelector('.page').style.display = '';
+}
+function manageQuickFilter(v){ manageApi?.setGridOption('quickFilterText', v); }
+function close(id){ document.getElementById(id).classList.remove('open'); }
+function bgClose(e, id){ if(e.target.id === id) close(id); }
+
+// ─── TEMPLATE PICK ──────────────────────────────────────────────────────────
+let chosenTpl = 'rc';
+function pickTpl(t){
+  chosenTpl = t;
+  ['rc','dr','tdq','bdq'].forEach(k=>{
+    const card = document.getElementById('tc-'+k);
+    const radio = document.getElementById('tr-'+k);
+    const sel = k === t;
+    card.classList.toggle('sel', sel);
+    if(sel){
+      radio.style.cssText = 'border-color:var(--brand);background:var(--brand);width:16px;height:16px;border-radius:50%;border:2px solid var(--brand)';
+      radio.innerHTML = '<div style="width:6px;height:6px;background:#fff;border-radius:50%;margin:3px"></div>';
+    } else {
+      radio.style.cssText = 'border:2px solid var(--border);border-radius:50%;width:16px;height:16px;background:transparent';
+      radio.innerHTML = '';
+    }
+  });
+}
+function launchWizard(){
+  close('ov-create');
+  if(chosenTpl === 'rc') openRC(null);
+  else if(chosenTpl === 'dr') openDR(null);
+  else toast('Template coming soon — opens in Data Platform Intelligence');
+}
+
+// ─── MULTISELECT COMPONENT ──────────────────────────────────────────────────
+const MS = {};
+
+function msInit(id, opts, placeholder){
+  MS[id] = {
+    options: opts.map(o => typeof o === 'string' ? {val:o,lbl:o} : o),
+    selected: new Set(),
+    placeholder: placeholder || 'Select...',
+    onChange: null,
+  };
+  msRender(id);
+}
+
+function msRender(id){
+  const wrap = document.getElementById(id);
+  if(!wrap) return;
+  const s = MS[id];
+  const count = s.selected.size;
+  const selItems = [...s.selected];
+  let display, isPlaceholder;
+  if(count === 0){
+    display = s.placeholder; isPlaceholder = true;
+  } else if(count <= 2){
+    const labels = selItems.map(v => { const o = s.options.find(x=>x.val===v); return o ? o.lbl : v; });
+    display = labels.join(', '); isPlaceholder = false;
+  } else {
+    display = count + ' selected'; isPlaceholder = false;
+  }
+  const allSelected = count === s.options.length && s.options.length > 0;
+  wrap.innerHTML = `
+    <div class="ms-trigger" id="${id}-trigger" onclick="msToggle(event,'${id}')">
+      <span class="ms-display${isPlaceholder?' ph':''}">${display}</span>
+      <svg class="ms-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+    </div>
+    <div class="ms-panel" id="${id}-panel">
+      <div class="ms-psearch"><input type="text" placeholder="Search…" oninput="msSearch('${id}',this.value)" id="${id}-search" onclick="event.stopPropagation()"/></div>
+      <div class="ms-pall" onclick="msToggleAll(event,'${id}')">
+        <input type="checkbox" ${allSelected?'checked':''} readonly/> Select All
+      </div>
+      <div class="ms-plist" id="${id}-list"></div>
+    </div>`;
+  msRenderItems(id, '');
+}
+
+function msRenderItems(id, filter){
+  const s = MS[id];
+  const list = document.getElementById(id+'-list');
+  if(!list) return;
+  const lc = filter.toLowerCase();
+  const filtered = s.options.filter(o => o.lbl.toLowerCase().includes(lc));
+  if(!filtered.length){ list.innerHTML = '<div class="ms-empty">No results</div>'; return; }
+  list.innerHTML = filtered.map(o => {
+    const ck = s.selected.has(o.val);
+    return `<div class="ms-pitem${ck?' ck':''}" onclick="msToggleItem(event,'${id}','${o.val}')">
+      <input type="checkbox" ${ck?'checked':''} readonly/><span>${o.lbl}</span>
+    </div>`;
+  }).join('');
+}
+
+function msToggle(e, id){
+  e.stopPropagation();
+  const panel = document.getElementById(id+'-panel');
+  const trigger = document.getElementById(id+'-trigger');
+  const isOpen = panel.classList.contains('open');
+  document.querySelectorAll('.ms-panel.open').forEach(p => {
+    if(p.id !== id+'-panel'){
+      p.classList.remove('open');
+      const t = document.getElementById(p.id.replace('-panel','-trigger'));
+      if(t) t.classList.remove('open');
+    }
+  });
+  panel.classList.toggle('open', !isOpen);
+  trigger.classList.toggle('open', !isOpen);
+  if(!isOpen){ const inp = document.getElementById(id+'-search'); if(inp) setTimeout(()=>inp.focus(),30); }
+}
+
+function msSearch(id, val){ msRenderItems(id, val); }
+
+function msToggleItem(e, id, val){
+  e.stopPropagation();
+  const s = MS[id];
+  if(s.selected.has(val)) s.selected.delete(val); else s.selected.add(val);
+  const search = document.getElementById(id+'-search')?.value || '';
+  // Re-render but keep panel open and search term
+  const panel = document.getElementById(id+'-panel');
+  const wasOpen = panel?.classList.contains('open');
+  msRender(id);
+  if(wasOpen){
+    document.getElementById(id+'-panel')?.classList.add('open');
+    document.getElementById(id+'-trigger')?.classList.add('open');
+    if(search){ const inp = document.getElementById(id+'-search'); if(inp){ inp.value=search; msRenderItems(id,search); } }
+  }
+  if(s.onChange) s.onChange([...s.selected]);
+}
+
+function msToggleAll(e, id){
+  e.stopPropagation();
+  const s = MS[id];
+  if(s.selected.size === s.options.length) s.selected.clear();
+  else s.options.forEach(o => s.selected.add(o.val));
+  const panel = document.getElementById(id+'-panel');
+  const wasOpen = panel?.classList.contains('open');
+  msRender(id);
+  if(wasOpen){
+    document.getElementById(id+'-panel')?.classList.add('open');
+    document.getElementById(id+'-trigger')?.classList.add('open');
+  }
+  if(s.onChange) s.onChange([...s.selected]);
+}
+
+function msGet(id){ return MS[id] ? [...MS[id].selected] : []; }
+
+function msSetOptions(id, opts){
+  const s = MS[id];
+  if(!s) return;
+  s.options = opts.map(o => typeof o === 'string' ? {val:o,lbl:o} : o);
+  const valid = new Set(s.options.map(o=>o.val));
+  for(const v of [...s.selected]) if(!valid.has(v)) s.selected.delete(v);
+  const panel = document.getElementById(id+'-panel');
+  const wasOpen = panel?.classList.contains('open');
+  msRender(id);
+  if(wasOpen){
+    document.getElementById(id+'-panel')?.classList.add('open');
+    document.getElementById(id+'-trigger')?.classList.add('open');
+  }
+}
+
+function msPreSelect(id, vals){
+  const s = MS[id];
+  if(!s) return;
+  s.selected = new Set(vals.filter(v => s.options.some(o=>o.val===v)));
+  msRender(id);
+}
+
+// Close all multiselect panels on outside click
+document.addEventListener('click', e => {
+  if(!e.target.closest('.ms-wrap')){
+    document.querySelectorAll('.ms-panel.open').forEach(p => {
+      p.classList.remove('open');
+      const t = document.getElementById(p.id.replace('-panel','-trigger'));
+      if(t) t.classList.remove('open');
+    });
+  }
+});
+
+// ─── DR FORM ────────────────────────────────────────────────────────────────
+let drEditId = null;
+
+function openDR(prefill){
+  drEditId = prefill ? prefill.id : null;
+  document.getElementById('ov-dr').classList.add('open');
+  document.getElementById('dr-mhdr').firstChild.textContent = drEditId ? 'EDIT DATA READINESS ALERT RULE' : 'DATA READINESS ALERT RULE';
+  document.getElementById('dr-create-btn').textContent = drEditId ? 'Save Changes' : 'Create Alert';
+  setTimeout(() => drInit(prefill), 30);
+}
+function closeDR(){ document.getElementById('ov-dr').classList.remove('open'); }
+
+function drInit(prefill){
+  msInit('dr-seal', SEALS, 'Select Application/SEAL…');
+  MS['dr-seal'].onChange = drSealChange;
+  msInit('dr-ds', DATASETS, 'Select Dataset(s)…');
+  MS['dr-ds'].onChange = drDatasetChange;
+  msInit('dr-dist', [], 'Select Distribution(s)…');
+
+  // Reset
+  document.getElementById('dr-zero').checked = false;
+  document.getElementById('dr-dataset-section').style.display = '';
+
+  if(prefill){
+    document.getElementById('dr-name').value = prefill.name || '';
+    if(prefill.seal) msPreSelect('dr-seal', [prefill.seal]);
+    document.getElementById('dr-sub').value = prefill.sub || '';
+    document.getElementById('dr-prod').value = prefill.prod || '';
+    document.getElementById('dr-sev').value = prefill.sev || '';
+    drSids = [{sid:'O793596', email:'bharathraju.kanchipuram@chase.com'}];
+    drDls  = ['dl-banking-cco@chase.com'];
+  } else {
+    document.getElementById('dr-name').value = 'Banking Transaction - Readiness Failure';
+    document.getElementById('dr-sub').value = '';
+    document.getElementById('dr-prod').value = '';
+    document.getElementById('dr-sev').value = '';
+    drSids = [{sid:'', email:''}];
+    drDls  = [];
+  }
+  drRenderRecipients();
+  drUpdateRuleBox();
+}
+
+function drSealChange(selected){
+  if(document.getElementById('dr-zero')?.checked) return;
+  if(selected.length === 1){
+    const s = SEALS.find(x => x.val === selected[0]);
+    if(s){ document.getElementById('dr-sub').value = s.subLob; document.getElementById('dr-prod').value = s.product; }
+  } else if(selected.length === 0){
+    document.getElementById('dr-sub').value = ''; document.getElementById('dr-prod').value = '';
+  } else {
+    document.getElementById('dr-sub').value = '(Multiple SEALs)'; document.getElementById('dr-prod').value = '(Multiple)';
+  }
+}
+
+function drDatasetChange(selected){
+  const dists = []; const seen = new Set();
+  selected.forEach(ds => { (DIST_MAP[ds]||[]).forEach(d => { if(!seen.has(d)){ seen.add(d); dists.push({val:d,lbl:d}); } }); });
+  msSetOptions('dr-dist', dists);
+}
+
+function drZeroToggle(){
+  const checked = document.getElementById('dr-zero').checked;
+  document.getElementById('dr-dataset-section').style.display = checked ? 'none' : '';
+  if(checked){
+    document.getElementById('dr-sub').value = 'Card';
+    document.getElementById('dr-prod').value = 'Card Installments Product';
+  } else {
+    const seals = msGet('dr-seal');
+    if(seals.length === 1){
+      const s = SEALS.find(x => x.val === seals[0]);
+      if(s){ document.getElementById('dr-sub').value = s.subLob; document.getElementById('dr-prod').value = s.product; }
+    } else {
+      document.getElementById('dr-sub').value = ''; document.getElementById('dr-prod').value = '';
+    }
+  }
+  drUpdateRuleBox();
+}
+
+// drSidLookup replaced by drSidChange (per-row handler)
+
+function drUpdateRuleBox(){
+  const isZero = document.getElementById('dr-zero')?.checked;
+  const box = document.getElementById('dr-rule-box');
+  if(!box) return;
+  if(isZero){
+    box.innerHTML = `<div class="rule-fixed-lbl">Zero Count Alert Rule (Read-Only)</div>
+      <div class="rule-code">IF record_count = 0 THEN ALERT<br/>Condition: <strong>Record Count</strong> &nbsp;·&nbsp; Operator: <strong>Equal</strong> &nbsp;·&nbsp; Threshold: <strong>0</strong></div>`;
+  } else {
+    box.innerHTML = `<div class="rule-fixed-lbl">Data Readiness Rule (Read-Only)</div>
+      <div class="rule-code">IF job_status = 'FAILURE' THEN ALERT<br/>Condition: <strong>Job Status</strong> &nbsp;·&nbsp; Operator: <strong>Equal</strong> &nbsp;·&nbsp; Threshold: <strong>Failure</strong></div>`;
+  }
+}
+
+function drCreate(){
+  const name = document.getElementById('dr-name')?.value || 'New DR Alert';
+  closeDR();
+  toast(drEditId ? `Alert "${name}" updated successfully` : `Alert "${name}" created successfully`);
+  drEditId = null;
+}
+
+// ─── RC FORM ────────────────────────────────────────────────────────────────
+let rcRuleType = 'exact';
+let rcEditId = null;
+let rcSources = [];
+let rcSids = [];   // [{sid, email}]
+let rcDls  = [];   // [string]
+
+// ── DR recipient state ──
+let drSids = [];
+let drDls  = [];
+
+// ── Shared recipient renderer factory ─────────────────────────────────────────
+function _renderRecips(prefix, sids, dls){
+  const c = document.getElementById(prefix+'-recip-container');
+  if(!c) return;
+  let html = '';
+
+  sids.forEach((row, i) => {
+    const canRemove = sids.length > 1;
+    html += `<div class="recip-row sid">
+      <div class="fgrp" style="margin:0">
+        ${i === 0 ? '<label style="font-size:11px">SID <span class="req">*</span></label>' : '<label style="font-size:11px">&nbsp;</label>'}
+        <input type="text" placeholder="e.g. O793596" value="${row.sid}"
+          oninput="${prefix}SidChange(${i},this.value)" style="font-size:12px"/>
+      </div>
+      <div class="fgrp" style="margin:0">
+        ${i === 0 ? '<label style="font-size:11px">Email <span style="color:var(--muted);font-weight:400">(auto-populated)</span></label>' : '<label style="font-size:11px">&nbsp;</label>'}
+        <input type="text" readonly placeholder="Auto-populated from SID" value="${row.email}" style="font-size:12px;background:#F9FAFB"/>
+      </div>
+      ${canRemove ? `<button class="recip-remove" style="margin-top:${i===0?'17px':'0'}" onclick="${prefix}RemoveSid(${i})">×</button>`
+                  : `<div style="width:26px"></div>`}
+    </div>`;
+  });
+
+  if(dls.length) html += `<div style="margin-top:4px"></div>`;
+  dls.forEach((dl, i) => {
+    html += `<div class="recip-row dl">
+      <div class="fgrp" style="margin:0">
+        ${i === 0 ? '<label style="font-size:11px">DL Queue</label>' : '<label style="font-size:11px">&nbsp;</label>'}
+        <input type="text" placeholder="e.g. dl-banking-cco@chase.com" value="${dl}"
+          oninput="${prefix}DlChange(${i},this.value)" style="font-size:12px"/>
+      </div>
+      <button class="recip-remove" style="margin-top:${i===0?'17px':'0'}" onclick="${prefix}RemoveDl(${i})">×</button>
+    </div>`;
+  });
+
+  c.innerHTML = html;
+}
+
+// ── RC recipient functions ─────────────────────────────────────────────────────
+function rcRenderRecipients(){ _renderRecips('rc', rcSids, rcDls); rcUpdateSummary(); }
+function rcAddSid(){ rcSids.push({sid:'',email:''}); rcRenderRecipients(); }
+function rcAddDl(){ rcDls.push(''); rcRenderRecipients(); }
+function rcRemoveSid(i){ if(rcSids.length>1){ rcSids.splice(i,1); rcRenderRecipients(); } }
+function rcRemoveDl(i){ rcDls.splice(i,1); rcRenderRecipients(); }
+function rcSidChange(i,v){ rcSids[i].sid=v; rcSids[i].email=SID_MAP[v.trim()]||''; rcRenderRecipients(); }
+function rcDlChange(i,v){ rcDls[i]=v; rcUpdateSummary(); }
+
+// ── DR recipient functions ─────────────────────────────────────────────────────
+function drRenderRecipients(){ _renderRecips('dr', drSids, drDls); }
+function drAddSid(){ drSids.push({sid:'',email:''}); drRenderRecipients(); }
+function drAddDl(){ drDls.push(''); drRenderRecipients(); }
+function drRemoveSid(i){ if(drSids.length>1){ drSids.splice(i,1); drRenderRecipients(); } }
+function drRemoveDl(i){ drDls.splice(i,1); drRenderRecipients(); }
+function drSidChange(i,v){ drSids[i].sid=v; drSids[i].email=SID_MAP[v.trim()]||''; drRenderRecipients(); }
+function drDlChange(i,v){ drDls[i]=v; }
+const SRC_LETTERS = 'ABCDEFGH'.split('');
+
+function rcDetectStage(distName){
+  const d = distName.toLowerCase();
+  if(d.includes('snowflake') || d.includes('-db-') || d.includes('_db-')) return 'Snowflake';
+  if(d.includes('refined')) return 'Refined';
+  if(d.includes('trusted')) return 'Trusted';
+  if(d.includes('raw')) return 'Raw';
+  return '';
+}
+
+function rcGetAvailableDists(){
+  const sel = msGet('rc-ds');
+  if(!sel.length) return Object.values(DIST_MAP).flat();
+  const dists = []; const seen = new Set();
+  sel.forEach(ds => { (DIST_MAP[ds]||[]).forEach(d => { if(!seen.has(d)){ seen.add(d); dists.push(d); } }); });
+  return dists;
+}
+
+function rcRenderSources(){
+  const container = document.getElementById('rc-sources-container');
+  if(!container) return;
+  const dists = rcGetAvailableDists();
+  const distOpts = dists.map(d => `<option value="${d}">${d}</option>`).join('');
+  container.innerHTML = rcSources.map((src, idx) => {
+    const letter = SRC_LETTERS[idx];
+    const canRemove = rcSources.length > 2;
+    const stageOpts = ['','Raw','Trusted','Refined','Snowflake'].map(s =>
+      `<option value="${s}" ${src.stage===s?'selected':''}>${s||'Select Stage'}</option>`).join('');
+    return `<div class="src-box" id="rc-src-${idx}">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="src-box-title" style="margin:0">Source ${letter}</div>
+        ${canRemove ? `<button class="act-btn del" onclick="rcRemoveSource(${idx})" title="Remove">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>` : ''}
+      </div>
+      <div class="fgrid">
+        <div class="fgrp full">
+          <label>Distribution <span class="req">*</span></label>
+          <select id="rc-src-dist-${idx}" onchange="rcSrcDistChange(${idx},this.value)">
+            <option value="">Select Distribution…</option>
+            ${distOpts}
+          </select>
+          ${src.dist ? `<script>document.getElementById('rc-src-dist-${idx}').value='${src.dist}';<\/script>` : ''}
+        </div>
+        <div class="fgrp">
+          <label>Stage</label>
+          <select id="rc-src-stage-${idx}" onchange="rcSrcStageChange(${idx},this.value)">
+            ${stageOpts}
+          </select>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  rcUpdateSummary();
+}
+
+function rcSrcDistChange(idx, val){
+  if(rcSources[idx]) rcSources[idx].dist = val;
+  const stage = rcDetectStage(val);
+  if(stage){
+    if(rcSources[idx]) rcSources[idx].stage = stage;
+    const sel = document.getElementById(`rc-src-stage-${idx}`);
+    if(sel) sel.value = stage;
+  }
+  rcUpdateSummary();
+}
+
+function rcSrcStageChange(idx, val){
+  if(rcSources[idx]) rcSources[idx].stage = val;
+  rcUpdateSummary();
+}
+
+function rcAddSource(){
+  if(rcSources.length >= 8) return;
+  rcSources.push({dist:'', stage:''});
+  rcRenderSources();
+}
+
+function rcRemoveSource(idx){
+  rcSources.splice(idx, 1);
+  rcRenderSources();
+}
+
+function openRC(prefill){
+  rcEditId = prefill ? prefill.id : null;
+  document.getElementById('ov-rc').classList.add('open');
+  document.getElementById('rc-mhdr').firstChild.textContent = rcEditId ? 'EDIT RECORD COUNT RECONCILIATION RULE' : 'RECORD COUNT RECONCILIATION RULE';
+  document.getElementById('rc-create-btn').textContent = rcEditId ? 'Save Changes' : 'Create Alert';
+  setTimeout(() => rcInit(prefill), 30);
+}
+function closeRC(){ document.getElementById('ov-rc').classList.remove('open'); }
+
+function rcInit(prefill){
+  rcRuleType = 'exact';
+  rcSources = [{dist:'', stage:''}, {dist:'', stage:''}];
+
+  msInit('rc-seal', SEALS, 'Select Application/SEAL…');
+  MS['rc-seal'].onChange = rcSealChange;
+  msInit('rc-ds', DATASETS, 'Select Dataset(s)…');
+  MS['rc-ds'].onChange = rcDatasetChange;
+
+  document.getElementById('rc-rt-exact')?.classList.add('sel');
+  document.getElementById('rc-rt-threshold')?.classList.remove('sel');
+  const thr = document.getElementById('rc-thr-opts');
+  if(thr) thr.style.display = 'none';
+
+  if(prefill){
+    document.getElementById('rc-name').value = prefill.name || '';
+    if(prefill.seal) msPreSelect('rc-seal', [prefill.seal]);
+    document.getElementById('rc-sub').value = prefill.sub || '';
+    document.getElementById('rc-prod').value = prefill.prod || '';
+    document.getElementById('rc-sev').value = prefill.sev || '';
+    document.getElementById('rc-tol').value = prefill.tol || '20';
+    // Pre-fill sources from ROW_SOURCES
+    const rowSrcs = ROW_SOURCES[prefill.id];
+    if(rowSrcs) rcSources = rowSrcs.map(s=>({...s}));
+  } else {
+    document.getElementById('rc-name').value = '';
+    document.getElementById('rc-sub').value = '';
+    document.getElementById('rc-prod').value = '';
+    document.getElementById('rc-sev').value = '';
+    document.getElementById('rc-tol').value = '20';
+  }
+
+  rcSids = [{sid:'O793596', email:'bharathraju.kanchipuram@chase.com'}];
+  rcDls  = ['dl-banking-cco@chase.com'];
+  document.getElementById('rc-custom-row').style.display = 'none';
+  rcRenderSources();
+  rcRenderRecipients();
+}
+
+function rcSealChange(selected){
+  if(selected.length === 1){
+    const s = SEALS.find(x => x.val === selected[0]);
+    if(s){ document.getElementById('rc-sub').value = s.subLob; document.getElementById('rc-prod').value = s.product; }
+  } else if(!selected.length){
+    document.getElementById('rc-sub').value = ''; document.getElementById('rc-prod').value = '';
+  } else {
+    document.getElementById('rc-sub').value = '(Multiple SEALs)'; document.getElementById('rc-prod').value = '(Multiple)';
+  }
+  rcUpdateSummary();
+}
+
+function rcDatasetChange(selected){
+  // Refresh distribution options inside each source box
+  rcRenderSources();
+}
+
+function rcPickRule(type){
+  rcRuleType = type;
+  ['exact','threshold'].forEach(t => {
+    document.getElementById('rc-rt-'+t)?.classList.toggle('sel', t === type);
+  });
+  const thr = document.getElementById('rc-thr-opts');
+  if(thr) thr.style.display = type === 'threshold' ? 'block' : 'none';
+  rcUpdateSummary();
+}
+
+function rcTrigChange(){
+  const v = document.getElementById('rc-trig').value;
+  document.getElementById('rc-custom-row').style.display = v === 'Custom' ? '' : 'none';
+}
+
+// rcSidLookup replaced by rcSidChange (per-row handler)
+
+function rcUpdateSummary(){
+  const box = document.getElementById('rc-summary');
+  if(!box) return;
+  const name  = document.getElementById('rc-name')?.value || '—';
+  const seals = msGet('rc-seal').map(v=>{ const o=SEALS.find(x=>x.val===v); return o?o.lbl:v; }).join(', ') || '—';
+  const sub   = document.getElementById('rc-sub')?.value  || '—';
+  const prod  = document.getElementById('rc-prod')?.value || '—';
+  const ds    = msGet('rc-ds').join(', ') || '—';
+  const sev   = document.getElementById('rc-sev')?.value  || '—';
+  const tol   = document.getElementById('rc-tol')?.value  || '20';
+
+  // Read live source values from DOM
+  const srcLines = rcSources.map((_,i)=>{
+    const dist  = document.getElementById(`rc-src-dist-${i}`)?.value  || '—';
+    const stage = document.getElementById(`rc-src-stage-${i}`)?.value || '—';
+    return `Source ${SRC_LETTERS[i]}: ${dist} &nbsp;<span style="background:#E0E7FF;color:var(--brand);padding:1px 5px;border-radius:3px;font-size:10px;font-weight:600">${stage}</span>`;
+  }).join('<br/>');
+
+  const src0dist  = document.getElementById('rc-src-dist-0')?.value  || '—';
+  const src0stage = document.getElementById('rc-src-stage-0')?.value || '—';
+  const src1dist  = document.getElementById('rc-src-dist-1')?.value  || '—';
+  const src1stage = document.getElementById('rc-src-stage-1')?.value || '—';
+
+  const ruleDesc = rcRuleType === 'exact'
+    ? `Exact Match — Source A (${src0stage}) count must equal Source B (${src1stage}) count`
+    : `Threshold Analysis — Deviation between Source A (${src0stage}) and Source B (${src1stage}) exceeds ±${tol} records`;
+
+  const trigVal  = document.getElementById('rc-trig')?.value || 'Post Job Execution';
+  const trigFull = trigVal === 'Custom' ? `Custom — ${document.getElementById('rc-custom')?.value || '—'}` : trigVal;
+  const freq  = document.getElementById('rc-freq')?.value  || 'Immediate';
+
+  const sidLines = (rcSids||[]).filter(r=>r.sid).map(r=>`${r.sid}${r.email?' → '+r.email:''}`).join(', ') || '—';
+  const dlLines  = (rcDls||[]).filter(Boolean).join(', ') || null;
+
+  box.innerHTML = `
+    <strong>Alert Name:</strong> ${name}<br/>
+    <strong>Application / SEAL:</strong> ${seals}<br/>
+    <strong>Sub-LOB:</strong> ${sub} &nbsp;·&nbsp; <strong>Product:</strong> ${prod}<br/>
+    <strong>Dataset(s):</strong> ${ds} &nbsp;·&nbsp; <strong>Severity:</strong> ${sev}<br/>
+    <strong>Sources:</strong><br/>${srcLines}<br/>
+    <strong>Rule:</strong> ${ruleDesc}<br/>
+    <strong>Trigger:</strong> ${trigFull}<br/>
+    <strong>Notification:</strong> Email → ${sidLines}${dlLines ? ` &nbsp;·&nbsp; DL: ${dlLines}` : ''} &nbsp;·&nbsp; Frequency: ${freq}`;
+}
+
+function rcCreate(){
+  const name = document.getElementById('rc-name')?.value || 'New RC Alert';
+  closeRC();
+  toast(rcEditId ? `Alert "${name}" updated successfully` : `Alert "${name}" created successfully`);
+  rcEditId = null;
+}
+
+// ─── DELETE ─────────────────────────────────────────────────────────────────
+let pendingDel = null;
+function openDel(id){
+  pendingDel = id;
+  const r = ROWS.find(x=>x.id===id);
+  document.getElementById('del-msg').innerHTML = `This rule deletion will notify <strong>${r?.name||id}</strong> subscribers. This action cannot be undone.`;
+  document.getElementById('ov-del').classList.add('open');
+}
+function confirmDel(){ close('ov-del'); toast('Rule deleted successfully'); pendingDel=null; }
+
+// ─── TOAST ──────────────────────────────────────────────────────────────────
+function toast(msg){
+  const t = document.createElement('div');
+  t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; setTimeout(()=>t.remove(),300); }, 3000);
+}
+
+// ─── RECIPIENTS POPOVER ──────────────────────────────────────────────────────
+function openRecipientsPop(id, e){
+  e.stopPropagation();
+  const recipients = ROW_RECIPIENTS[id] || ROW_RECIPIENTS.default;
+  const pop = document.getElementById('recip-pop');
+  const r = ROWS.find(x => x.id === id);
+
+  // Build inner HTML
+  pop.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)">Recipients</div>
+      <button onclick="closeRecipientsPop()" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:0 2px">×</button>
+    </div>
+    ${r ? `<div style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border)">${r.name}</div>` : ''}
+    <div style="display:flex;flex-direction:column;gap:7px">
+      ${recipients.map(rec => rec.type === 'SID' ? `
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="background:#E0E7FF;color:var(--brand);padding:2px 7px;border-radius:3px;font-size:10px;font-weight:700;flex-shrink:0">SID</span>
+          <div style="display:flex;flex-direction:column;line-height:1.35">
+            <span style="font-size:12px;font-weight:600">${rec.id}</span>
+            <span style="font-size:11px;color:var(--muted)">${rec.email}</span>
+          </div>
+        </div>` : `
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="background:#E0E7FF;color:var(--brand);padding:2px 7px;border-radius:3px;font-size:10px;font-weight:700;flex-shrink:0">DL</span>
+          <span style="font-size:12px;color:var(--muted)">${rec.id}</span>
+        </div>`
+      ).join('')}
+    </div>`;
+
+  // Position near the button
+  const btn = e.currentTarget;
+  const rect = btn.getBoundingClientRect();
+  pop.style.display = 'block';
+  const popW = 280;
+  let left = rect.right - popW;
+  if(left < 8) left = 8;
+  let top = rect.bottom + 6;
+  if(top + 160 > window.innerHeight) top = rect.top - 6 - pop.offsetHeight;
+  pop.style.left = left + 'px';
+  pop.style.top  = top  + 'px';
+
+  // Close on outside click
+  setTimeout(() => document.addEventListener('click', _recipOutside), 0);
+}
+
+function _recipOutside(e){
+  const pop = document.getElementById('recip-pop');
+  if(pop && !pop.contains(e.target)){ closeRecipientsPop(); }
+}
+
+function closeRecipientsPop(){
+  document.getElementById('recip-pop').style.display = 'none';
+  document.removeEventListener('click', _recipOutside);
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', initMainGrid);
+</script>
+
+<!-- ═══════════ RECIPIENTS POPOVER ═══════════ -->
+<div id="recip-pop" style="display:none;position:fixed;z-index:600;width:280px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.14);padding:14px 16px;"></div>
+
+</body>
+</html>
